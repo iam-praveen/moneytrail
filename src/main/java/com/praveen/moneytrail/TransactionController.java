@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import java.time.YearMonth;
 import java.util.*;
 import java.util.stream.Collectors;
+import java.math.BigDecimal;
 
 @RestController
 public class TransactionController {
@@ -28,13 +29,13 @@ public class TransactionController {
     }
 
     @GetMapping("/api/summary/categories")
-    public Map<String, Double> getCategoryTotals() throws IOException {
+    public Map<Category, BigDecimal> getCategoryTotals() throws IOException {
 
-        var totals = new TreeMap<String, Double>();
+        var totals = new TreeMap<Category, BigDecimal>();
 
         for(var transaction : getTransactions()) {
-            var current = totals.getOrDefault(transaction.category(), 0.0);
-            totals.put(transaction.category(), current + transaction.amount());
+            var current = totals.getOrDefault(transaction.category(), BigDecimal.ZERO);
+            totals.put(transaction.category(), current.add(transaction.amount()));
         }
 
         return totals;
@@ -43,24 +44,28 @@ public class TransactionController {
     @GetMapping("/api/expenses/top")
     public List<Transaction> getTopExpenses() throws IOException {
         return this.getExpenses().stream()
-                .sorted(Comparator.comparingDouble(Transaction::amount))
+                .sorted(Comparator.comparing(Transaction::amount))
                 .limit(10)
                 .toList();
     }
 
     @GetMapping("/api/summary/monthly")
-    public Map<YearMonth, Double> getMonthlySpending() throws IOException {
+    public Map<YearMonth, BigDecimal> getMonthlySpending() throws IOException {
         return this.getExpenses().stream()
                 .collect(Collectors.groupingBy(
                         transaction -> YearMonth.from(transaction.date()),
                         TreeMap::new,
-                        Collectors.summingDouble(Transaction::amount)
+                        Collectors.reducing(
+                                BigDecimal.ZERO,
+                                Transaction::amount,
+                                BigDecimal::add
+                        )
                 ));
     }
 
     private List<Transaction> getExpenses() throws IOException {
         return getTransactions().stream()
-                .filter(transaction -> transaction.amount() < 0)
+                .filter(transaction -> transaction.amount().signum() < 0)
                 .toList();
     }
 }
