@@ -1,5 +1,8 @@
 package com.praveen.moneytrail;
 
+import java.util.Arrays;
+import java.util.Optional;
+
 public enum Category {
     FOOD("SWIGGY", "ZOMATO", "MESS", "CHAI"),
     GROCERIES("BIGBASKET", "DMART", "ZEPTO"),
@@ -28,11 +31,9 @@ public enum Category {
 
     public static Category fromDescription(String description) {
         var text = description.toUpperCase();
-        for(var value : values()) {
-            if(value.matches(text)) {
-                return value;
-            }
-        }
-        return OTHER;
+        return Arrays.stream(values())
+                .filter(category -> category.matches(text))
+                .findFirst()
+                .orElse(OTHER);
     }
 }
